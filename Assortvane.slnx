@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/Assortvane.Api/Assortvane.Api.csproj" />
+  <Project Path="src/Assortvane.Application/Assortvane.Application.csproj" />
+  <Project Path="src/Assortvane.Crosscutting.IoT/Assortvane.Crosscutting.IoT.csproj" />
+  <Project Path="src/Assortvane.Domain/Assortvane.Domain.csproj" />
+  <Project Path="src/Assortvane.Infra/Assortvane.Infra.csproj" />
+</Solution>
