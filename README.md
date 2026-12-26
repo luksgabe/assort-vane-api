@@ -1,13 +1,13 @@
-# AssortVane backend
+﻿# AssortVane backend
 
-The solution targets .NET 10. Install the .NET 10 SDK and run these commands from the repository root.
+The solution targets .NET 10. Install the .NET 10 SDK, configure PostgreSQL as described below and run these commands from the repository root.
 
 ```sh
 dotnet build Assortvane.slnx
 dotnet run --project src/Assortvane.Api --no-build --launch-profile http
 ```
 
-Open [the development OpenAPI document](http://localhost:5019/openapi/v1.json) to verify startup. The initial architecture has no business endpoints and requires no database. Press Ctrl+C to stop the API.
+Send a GET request to http://localhost:5019/candidates to verify startup. Press Ctrl+C to stop the API.
 
 ## Projects under src
 
@@ -18,3 +18,68 @@ Open [the development OpenAPI document](http://localhost:5019/openapi/v1.json) t
 | Assortvane.Infra | Persistence implementations | Application, Domain |
 | Assortvane.Crosscutting.IoT | Dependency injection and shared configuration | Application, Infra |
 | Assortvane.Api | HTTP host and endpoints | Application, Crosscutting.IoT |
+
+## Domain rules
+
+Run `dotnet test tests/Assortvane.Domain.Tests` from the repository root.
+
+An analysis starts with one candidate and accepts up to three distinct candidate IDs. Each item copies its confirmed selection of immutable offer snapshots and keeps immutable sale terms. Later observations create new snapshots. Completion freezes the items, recorded metrics and optional recommendation. A candidate with fewer than three confirmed snapshots has insufficient data and no metrics.
+
+Prices must be positive and costs may be zero. Rates are decimal fractions (0.15 means 15%). Commission and target margin range from 0 through 1 inclusive. Actual contribution margins may be negative.
+
+## Application workflows
+
+MediatR handles ListCandidates, GetOffers, CreateAnalysis and GetAnalyses. Report queries use the internal user resolved by ICurrentUser. The client selects confirmed equivalent offers by snapshot ID. The catalog supplies the prices.
+
+The calculation uses the median confirmed price as the reference selling price. For an even sample it averages the two middle prices. Contribution equals the median multiplied by (1 - commission rate), less unit, logistics and other per-sale costs. Dividing contribution by the median gives the actual margin rate. Target margin is retained for comparison. Calculations use decimal arithmetic without display rounding.
+
+## PostgreSQL
+
+Start the local PostgreSQL database from the repository root. Docker Compose publishes port 5433 on the loopback interface and keeps the database in a named volume. The API's Development configuration already points to this database. The bundled credentials are for local development only.
+
+```powershell
+docker compose up -d --wait postgres
+dotnet tool restore
+dotnet ef database update --project src/Assortvane.Infra --connection "Host=127.0.0.1;Port=5433;Database=assortvane;Username=assortvane;Password=assortvane_dev"
+dotnet ef migrations has-pending-model-changes --project src/Assortvane.Infra
+```
+
+For a different database, set `ConnectionStrings__Assortvane` in the process environment for both the API and EF tools. Keep credentials for shared environments outside the repository. Set `AutoMapper__LicenseKey` through the environment if applicable.
+
+The API does not apply migrations at startup. The database enforces unique external identities by issuer and subject. Saved items reference immutable observed offers through ReviewedOffers and store their original terms and calculated metrics directly.
+
+## HTTP API
+
+Set `Supabase__Issuer` to `https://<project-ref>.supabase.co/auth/v1` for a project with OIDC discovery and asymmetric JWT signing keys. The API uses HTTPS discovery, validates the signature, issuer, audience and lifetime, and resolves the internal user from the issuer and subject. The default audience is `authenticated`. Override it with `Supabase__Audience`. Send a signed-in user's access token in the Authorization header using the Bearer scheme. Without issuer configuration there are no trusted signing keys.
+
+Set `Demo__SeedAmazon=true` before startup to add three simulated Amazon candidates and their offers to a migrated demo database. This is disabled by default. One sample intentionally has insufficient data. No Amazon API calls are made.
+
+| Method | Path | Access | Purpose |
+| --- | --- | --- | --- |
+| GET | /candidates | Public | List available candidates |
+| GET | /candidates/{candidateId}/offers | Public | Review observed offers |
+| POST | /analyses | Bearer | Save a report and return its ID and Location |
+| GET | /analyses | Bearer | List the current user's reports |
+| GET | /analyses/{id} | Bearer | Reopen one report, returning 404 when absent or owned by another user |
+
+Use the IDs from the catalog for the POST body. Include only confirmed equivalent offers. An empty selection is valid and produces insufficient data.
+
+```json
+{
+  "items": [{
+    "candidateId": "11111111-1111-1111-1111-111111111111",
+    "unitCost": 15,
+    "commissionRate": 0.15,
+    "logisticsCost": 4,
+    "otherCosts": 1,
+    "targetMargin": 0.20,
+    "offerIds": []
+  }]
+}
+```
+
+Configure allowed frontend origins with `Cors__Development__0` and `Cors__Production__0`, adding further numbered entries as needed. Production starts with no allowed origins.
+
+## Tests
+
+Run `dotnet test Assortvane.slnx`. The database suites require a migrated disposable PostgreSQL database. Infrastructure tests read `ConnectionStrings__Assortvane` and roll back their changes. API tests read `ASSORTVANE_TEST_DATABASE` and use test signing keys. Use a dedicated test database because API tests write demo data and reports.
