@@ -1,6 +1,6 @@
-﻿# AssortVane backend
+# AssortVane backend
 
-The solution targets .NET 10. Install the .NET 10 SDK, configure PostgreSQL as described below and run these commands from the repository root.
+The solution targets .NET 11. Install the .NET 11 SDK, configure PostgreSQL as described below and run these commands from the repository root.
 
 ```sh
 dotnet build Assortvane.slnx
@@ -17,7 +17,7 @@ Send a GET request to http://localhost:5019/candidates to verify startup. Press 
 | Assortvane.Application | Use cases and contracts | Domain |
 | Assortvane.Infra | Persistence implementations | Application, Domain |
 | Assortvane.Crosscutting.IoT | Dependency injection and shared configuration | Application, Infra |
-| Assortvane.Api | HTTP host and endpoints | Application, Crosscutting.IoT |
+| Assortvane.Api | HTTP host, endpoints and database configuration | Application, Infra, Crosscutting.Commons, Crosscutting.IoT |
 
 ## Domain rules
 
@@ -35,16 +35,25 @@ The calculation uses the median confirmed price as the reference selling price. 
 
 ## PostgreSQL
 
-Start the local PostgreSQL database from the repository root. Docker Compose publishes port 5433 on the loopback interface and keeps the database in a named volume. The API's Development configuration already points to this database. The bundled credentials are for local development only.
+The API and EF Core tools share the startup configuration in Assortvane.Api. Set `SUPABASE_POOLER_CONNECTION_STRING` to a complete Npgsql connection string to override `ConnectionStrings:DefaultConnection`. ASP.NET Core can also supply the latter through `ConnectionStrings__DefaultConnection`. Keep hosted credentials outside source control.
+
+For Supabase session pooling, use the host and project-qualified username from Connect, port 5432 and TLS. Optional `SUPABASE_EXPECT_POOLER_HOST` and `SUPABASE_EXPECT_POOLER_PORT` settings produce warnings when the destination differs. Check the logged host and port before applying migrations.
+
+For local development, run these commands in PowerShell before launching the API from the same session.
 
 ```powershell
 docker compose up -d --wait postgres
-dotnet tool restore
-dotnet ef database update --project src/Assortvane.Infra --connection "Host=127.0.0.1;Port=5433;Database=assortvane;Username=assortvane;Password=assortvane_dev"
-dotnet ef migrations has-pending-model-changes --project src/Assortvane.Infra
+Remove-Item Env:SUPABASE_POOLER_CONNECTION_STRING -ErrorAction SilentlyContinue
+$env:ConnectionStrings__DefaultConnection = "Host=127.0.0.1;Port=5433;Database=assortvane;Username=assortvane;Password=assortvane_dev"
 ```
 
-For a different database, set `ConnectionStrings__Assortvane` in the process environment for both the API and EF tools. Keep credentials for shared environments outside the repository. Set `AutoMapper__LicenseKey` through the environment if applicable.
+For either database, run the EF tools from the solution root after selecting the target.
+
+```powershell
+dotnet tool restore
+dotnet ef dbcontext info --project src/Assortvane.Infra --startup-project src/Assortvane.Api
+dotnet ef database update --project src/Assortvane.Infra --startup-project src/Assortvane.Api
+```
 
 The API does not apply migrations at startup. The database enforces unique external identities by issuer and subject. Saved items reference immutable observed offers through ReviewedOffers and store their original terms and calculated metrics directly.
 
@@ -82,4 +91,4 @@ Configure allowed frontend origins with `Cors__Development__0` and `Cors__Produc
 
 ## Tests
 
-Run `dotnet test Assortvane.slnx`. The database suites require a migrated disposable PostgreSQL database. Infrastructure tests read `ConnectionStrings__Assortvane` and roll back their changes. API tests read `ASSORTVANE_TEST_DATABASE` and use test signing keys. Use a dedicated test database because API tests write demo data and reports.
+Run `dotnet test Assortvane.slnx`. The database suites require a migrated disposable PostgreSQL database. Both integration suites use `ASSORTVANE_TEST_DATABASE`. Infrastructure tests roll back their changes. API tests use test signing keys. Use a dedicated test database because API tests write demo data and reports.

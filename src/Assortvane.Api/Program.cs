@@ -12,19 +12,25 @@ builder.Configuration
     .AddUserSecrets<Program>()
     .AddEnvironmentVariables();
 
+var connectionString = DatabaseExtension.BuildConnectionString(builder.Configuration,
+    out var databaseWarnings, out var databaseSource);
 
+builder.Services.AddDatabaseConfiguration(connectionString, builder.Environment);
 builder.Services.AddDependencyInjection(builder.Configuration);
 builder.Services.AddApiCors(builder.Configuration);
 
-
-
 var app = builder.Build();
+foreach (var warning in databaseWarnings)
+    app.Logger.LogWarning("Database configuration warning: {Warning}", warning);
+
+app.Logger.LogInformation("Database target {Target} from {Source} in {Environment}",
+    DatabaseExtension.GetSafeConnectionTarget(connectionString), databaseSource, builder.Environment.EnvironmentName);
+
 if (app.Configuration.GetValue<bool>("Demo:SeedAmazon"))
     await app.Services.SeedDemoAsync();
 
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
-
 
 app.UseApiCors();
 

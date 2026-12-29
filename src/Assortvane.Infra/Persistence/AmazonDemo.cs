@@ -1,9 +1,13 @@
-﻿namespace Assortvane.Infra.Persistence;
+namespace Assortvane.Infra.Persistence;
 
 public static class AmazonDemo
 {
-    public static async Task SeedAsync(AssortvaneDbContext db)
+    public static Task SeedAsync(AssortvaneDbContext db) =>
+        db.Database.CreateExecutionStrategy().ExecuteAsync(() => SeedInTransactionAsync(db));
+
+    private static async Task SeedInTransactionAsync(AssortvaneDbContext db)
     {
+        db.ChangeTracker.Clear();
         await using var transaction = await db.Database.BeginTransactionAsync();
         await db.Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(524091)");
         await AddAsync(db, "Demo insulated bottle", "Kitchen", "DEMO000001", [39m, 42m, 45m]);

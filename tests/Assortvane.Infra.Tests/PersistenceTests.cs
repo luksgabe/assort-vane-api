@@ -10,7 +10,7 @@ namespace Assortvane.Infra.Tests;
 
 public class PostgresFactAttribute : FactAttribute
 {
-    internal const string ConnectionStringVariable = "ConnectionStrings__Assortvane";
+    internal const string ConnectionStringVariable = "ASSORTVANE_TEST_DATABASE";
 
     public PostgresFactAttribute()
     {

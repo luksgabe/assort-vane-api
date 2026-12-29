@@ -2,6 +2,7 @@
   <Folder Name="/src/">
     <Project Path="src/Assortvane.Api/Assortvane.Api.csproj" />
     <Project Path="src/Assortvane.Application/Assortvane.Application.csproj" />
+    <Project Path="src/Assortvane.Crosscutting.Commons/Assortvane.Crosscutting.Commons.csproj" Id="ecf230fa-4d69-4d8d-a665-9cf3efb07a54" />
     <Project Path="src/Assortvane.Crosscutting.IoT/Assortvane.Crosscutting.IoT.csproj" />
     <Project Path="src/Assortvane.Domain/Assortvane.Domain.csproj" />
     <Project Path="src/Assortvane.Infra/Assortvane.Infra.csproj" />

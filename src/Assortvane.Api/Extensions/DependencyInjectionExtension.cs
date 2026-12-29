@@ -44,8 +44,8 @@ public static class DependencyInjectionExtension
         services.AddSwaggerDocumentation();
 
         services.AddScoped<ICurrentUser, CurrentUser>();
-        services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-            .AddJwtBearer(options => ConfigureBearer(options, config));
+        services.AddJwtConfiguration(config, "AppJwtSettings");
+
         services.AddAuthorizationBuilder().AddPolicy("Reports", policy => policy
             .RequireAuthenticatedUser().RequireAssertion(context =>
                 !string.IsNullOrWhiteSpace(context.User.FindFirst("iss")?.Value) &&
@@ -53,20 +53,5 @@ public static class DependencyInjectionExtension
         return services;
     }
 
-    private static void ConfigureBearer(JwtBearerOptions options, IConfiguration config)
-    {
-        var issuer = config["Supabase:Issuer"]?.TrimEnd('/');
-        options.MapInboundClaims = false;
-        options.Authority = issuer;
-        options.Audience = config["Supabase:Audience"] ?? "authenticated";
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidIssuer = issuer,
-            ValidateIssuer = true,
-            ValidateAudience = true,
-            ValidateLifetime = true,
-            ValidateIssuerSigningKey = true,
-            ClockSkew = TimeSpan.FromSeconds(30)
-        };
-    }
+
 }

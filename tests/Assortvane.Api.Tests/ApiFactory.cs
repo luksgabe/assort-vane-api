@@ -7,6 +7,10 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Assortvane.Infra.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.IdentityModel.Protocols;
 using Microsoft.IdentityModel.Protocols.OpenIdConnect;
 using Microsoft.IdentityModel.Tokens;
@@ -30,13 +34,17 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
             new Dictionary<string, string?>
             {
-                ["ConnectionStrings:Assortvane"] = database ?? string.Empty,
+                ["ConnectionStrings:DefaultConnection"] = database ?? "Host=localhost;Database=assortvane_tests",
                 ["Demo:SeedAmazon"] = seedDemo.ToString(),
-                ["Supabase:Issuer"] = Issuer,
-                ["Supabase:Audience"] = Audience
+                ["AppJwtSettings:Authority"] = Issuer,
+                ["AppJwtSettings:Issuer"] = Issuer,
+                ["AppJwtSettings:Audience"] = Audience
             }));
 
         builder.ConfigureServices(services =>
+        {
+            services.RemoveAll<IDbContextOptionsConfiguration<AssortvaneDbContext>>();
+            services.AddDbContext<AssortvaneDbContext>(options => options.UseNpgsql(database));
             services.PostConfigure<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme, options =>
             {
                 options.Authority = null;
@@ -46,7 +54,8 @@ public class ApiFactory : WebApplicationFactory<Program>
                 options.TokenValidationParameters.ValidIssuer = Issuer;
                 options.TokenValidationParameters.ValidAudience = Audience;
                 options.TokenValidationParameters.IssuerSigningKey = signingKey;
-            }));
+            });
+        });
     }
 
     internal HttpClient CreateHttpsClient() => CreateClient(new()

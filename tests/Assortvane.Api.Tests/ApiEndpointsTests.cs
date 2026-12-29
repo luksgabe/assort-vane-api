@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text;
+using System.Text.Json;
 using Assortvane.Application.Analyses.Requests;
 using Assortvane.Application.Analyses.Responses;
 using Assortvane.Application.Products.Responses;
@@ -96,13 +97,17 @@ public class ApiEndpointsTests(ApiFactory factory) : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task DevelopmentDoesNotExposeApiDocumentation()
+    public async Task SwaggerDocumentsHttpBearerAuthentication()
     {
         using var client = factory.CreateHttpsClient();
         using var ui = await client.GetAsync("/swagger/index.html");
-        using var document = await client.GetAsync("/openapi/v1.json");
-        Assert.Equal(HttpStatusCode.NotFound, ui.StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, document.StatusCode);
+        using var document = await client.GetFromJsonAsync<JsonDocument>("/swagger/v1/swagger.json");
+        Assert.Equal(HttpStatusCode.OK, ui.StatusCode);
+        Assert.NotNull(document);
+        var bearer = document.RootElement.GetProperty("components")
+            .GetProperty("securitySchemes").GetProperty("Bearer");
+        Assert.Equal("http", bearer.GetProperty("type").GetString());
+        Assert.Equal("bearer", bearer.GetProperty("scheme").GetString());
     }
 
     private static async Task<(CandidateResponse Candidate, OfferResponse[] Offers)> GetDemoCatalogAsync(
